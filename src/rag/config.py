@@ -1,0 +1,119 @@
+"""Single source of truth for every tunable in the RAG pipeline.
+
+Every other module reads parameters from a `Settings` instance rather than
+hard-coding values, so Stage 2's benchmark sweeps can vary any of these
+fields (chunk_size, top_k, hybrid_alpha, ...) without touching pipeline code.
+"""
+
+from __future__ import annotations
+
+from enum import Enum
+from pathlib import Path
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class LLMProvider(str, Enum):
+    GEMINI = "gemini"
+    OPENAI = "openai"
+    ANTHROPIC = "anthropic"
+
+
+class ResponseMode(str, Enum):
+    COMPACT = "compact"
+    REFINE = "refine"
+    TREE_SUMMARIZE = "tree_summarize"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    # --- LLM ---
+    llm_provider: LLMProvider = LLMProvider.GEMINI
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-2.5-flash"
+    openai_api_key: str | None = None
+    openai_model: str = "gpt-4o-mini"
+    anthropic_api_key: str | None = None
+    anthropic_model: str = "claude-sonnet-5"
+
+    # --- Embeddings (always local/open-source) ---
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+
+    # --- Paths ---
+    knowledge_base_dir: Path = Path("knowledge_base")
+    storage_dir: Path = Path("data/storage")
+
+    # --- Chunking ---
+    chunk_size: int = 512
+    chunk_overlap: int = 50
+
+    # --- Retrieval ---
+    top_k: int = 5
+    hybrid_alpha: float = Field(
+        0.5, ge=0.0, le=1.0, description="Weight on the dense retriever; sparse gets (1 - alpha)."
+    )
+    rerank_enabled: bool = False
+    rerank_top_n: int = 3
+    rerank_model: str = "BAAI/bge-reranker-base"
+
+    # --- Generation ---
+    response_mode: ResponseMode = ResponseMode.COMPACT
+
+
+settings = Settings()
+
+
+def build_llm(s: Settings = settings):
+    """Construct the LlamaIndex LLM object for whichever provider is selected.
+
+    Imports are local to each branch so that, e.g., picking OPENAI doesn't
+    require llama-index-llms-anthropic to be installed.
+    """
+    if s.llm_provider == LLMProvider.GEMINI:
+        from llama_index.llms.google_genai import GoogleGenAI
+
+        return GoogleGenAI(model=s.gemini_model, api_key=s.gemini_api_key)
+    if s.llm_provider == LLMProvider.OPENAI:
+        from llama_index.llms.openai import OpenAI
+
+        return OpenAI(model=s.openai_model, api_key=s.openai_api_key)
+    if s.llm_provider == LLMProvider.ANTHROPIC:
+        from llama_index.llms.anthropic import Anthropic
+
+        return Anthropic(model=s.anthropic_model, api_key=s.anthropic_api_key)
+    raise ValueError(f"Unknown LLM provider: {s.llm_provider}")
+
+
+def build_embed_model(s: Settings = settings):
+    from llama_index.embeddings.huggingface import HuggingFaceEmbedding
+
+    return HuggingFaceEmbedding(model_name=s.embedding_model)
+
+
+def configure_embeddings(s: Settings = settings) -> None:
+    """Wire llama_index.core.Settings.embed_model (+ chunk defaults) only.
+
+    Ingestion (parse/chunk/embed/persist) never calls the LLM, so it should
+    never need a valid LLM API key to run. Call this before building or
+    loading an index.
+    """
+    from llama_index.core import Settings as LISettings
+
+    LISettings.embed_model = build_embed_model(s)
+    LISettings.chunk_size = s.chunk_size
+    LISettings.chunk_overlap = s.chunk_overlap
+
+
+def configure_llamaindex_settings(s: Settings = settings) -> None:
+    """Wire llama_index.core.Settings.llm AND .embed_model from our config.
+
+    Call this once at the start of any script/notebook/app that will
+    actually *query* (not just ingest) — response synthesis needs
+    `Settings.llm`, which `configure_embeddings` deliberately leaves unset.
+    """
+    from llama_index.core import Settings as LISettings
+
+    configure_embeddings(s)
+    LISettings.llm = build_llm(s)
