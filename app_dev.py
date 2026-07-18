@@ -13,17 +13,20 @@ from __future__ import annotations
 
 import streamlit as st
 
-from rag.config import ResponseMode, Settings
-from rag.ingestion.pipeline import build_index
+from rag.config import ResponseMode, Settings, settings
+from rag.ingestion.pipeline import get_or_build_index
 from rag.query_engine import build_query_engine
+from rag.utils.helper_funcs import get_logger
+
+logger = get_logger(__name__)
 
 st.set_page_config(page_title="RAG Dev Tuner", layout="wide")
 st.title("RAG Dev Tuner")
 
 with st.sidebar:
-    st.header("Ingestion")
-    chunk_size = st.slider("chunk_size", 128, 1024, 512, step=64)
-    chunk_overlap = st.slider("chunk_overlap", 0, 200, 50, step=10)
+    # st.header("Ingestion")
+    # chunk_size = st.slider("chunk_size", 128, 1024, 512, step=64)
+    # chunk_overlap = st.slider("chunk_overlap", 0, 200, 50, step=10)
 
     st.header("Retrieval")
     top_k = st.slider("top_k", 1, 15, 5)
@@ -37,24 +40,22 @@ with st.sidebar:
     response_mode = st.selectbox("response_mode", [m.value for m in ResponseMode], index=0)
 
 
-@st.cache_resource(show_spinner="Parsing knowledge base and building index...")
-def get_index(chunk_size: int, chunk_overlap: int):
-    s = Settings(chunk_size=chunk_size, chunk_overlap=chunk_overlap)
-    return build_index(s, persist=False)
+# NOTE: skip tuning chunk_size/chunk_overlap for now since it is time consuming
+@st.cache_resource(show_spinner="Loading knowledge base index...")
+def get_index(_settings: Settings):
+    return get_or_build_index(_settings)
 
 
-index, nodes = get_index(chunk_size, chunk_overlap)
+index, nodes = get_index(settings)
 
 s = Settings(
-    chunk_size=chunk_size,
-    chunk_overlap=chunk_overlap,
     top_k=top_k,
     hybrid_alpha=hybrid_alpha,
     rerank_enabled=rerank_enabled,
     rerank_top_n=rerank_top_n,
     response_mode=ResponseMode(response_mode),
 )
-query_engine = build_query_engine(index, nodes, s)
+query_engine = build_query_engine(index, nodes, s, force_reconfigure=True)
 
 st.caption(f"{len(nodes)} nodes indexed from `{s.knowledge_base_dir}`")
 

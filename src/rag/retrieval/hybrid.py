@@ -23,7 +23,7 @@ from llama_index.core.retrievers import BaseRetriever, QueryFusionRetriever
 from llama_index.core.schema import NodeWithScore, QueryBundle, TextNode
 from rank_bm25 import BM25Okapi
 
-from rag.config import Settings, configure_llm, settings
+from rag.config import Settings, configure_retrieval_settings, settings
 from rag.utils.helper_funcs import get_logger
 
 logger = get_logger(__name__)
@@ -73,8 +73,13 @@ def build_hybrid_retriever(
     similarity_top_k: int = 5,
     hybrid_alpha: float = 0.5,
     settings: Settings = settings,
+    force_reconfigure: bool = False,
 ) -> QueryFusionRetriever:
     """Fuse a dense retriever (over `index`) with the BM25 retriever above.
+
+    NOTE: similarity_top_k and hybrid_alpha do not
+    pass through to the underlying retrievers; no need to reconfigure
+    if changed.
 
     `hybrid_alpha` is the weight on the dense retriever; the sparse
     retriever gets `(1 - hybrid_alpha)`. `mode="relative_score"` normalises
@@ -82,8 +87,18 @@ def build_hybrid_retriever(
     more interpretable when tuning alpha than reciprocal-rank fusion.
     `num_queries=1` disables LLM-based query rewriting/expansion — we want
     a plain fusion of the two retrievers, not an extra LLM call per query.
+
+    Args:
+        index (VectorStoreIndex): The dense vector store index to retrieve from.
+        nodes (list[TextNode]): The list of text nodes to retrieve from using BM25.
+        similarity_top_k (int): The number of top-scoring nodes to return from each retriever.
+        hybrid_alpha (float): The weight on the dense retriever; the sparse retriever gets (1 - hybrid_alpha).
+        settings (Settings): The settings object containing configuration parameters.
+        force_reconfigure (bool): Whether to force reconfiguration of the retrieval settings.
+    Returns:
+        QueryFusionRetriever: A retriever that fuses the dense and sparse retrievers.
     """
-    configure_llm(settings)
+    configure_retrieval_settings(settings, force_reconfigure=force_reconfigure)
     dense_retriever = index.as_retriever(similarity_top_k=similarity_top_k)
     sparse_retriever = BM25Retriever(nodes=nodes, similarity_top_k=similarity_top_k)
 

@@ -36,17 +36,17 @@ class Settings(BaseSettings):
     # --- LLM ---
     llm_provider: LLMProvider = LLMProvider.GEMINI
     gemini_api_key: str | None = None
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.1-flash-lite"
     openai_api_key: str | None = None
     openai_model: str = "gpt-4o-mini"
     anthropic_api_key: str | None = None
     anthropic_model: str = "claude-sonnet-5"
 
     # --- Embeddings (always local/open-source) ---
-    embedding_model: str = "BAAI/bge-small-en-v1.5"
     hf_hub_offline: bool = (
         False  # stay offline after downloading the model once, to avoid repeated downloads
     )
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_cache_folder: str | None = None
 
     # --- Paths ---
@@ -67,6 +67,10 @@ class Settings(BaseSettings):
     rerank_model: str = "BAAI/bge-reranker-base"
 
     # --- Generation ---
+    # response_mode: COMPACT or REFINE or TREE_SUMMARIZE
+    # COMPACT: stuffs as many retrieved chunks as fit into a single prompt and asks the LLM once.
+    # REFINE: starts an answer from the first chunk, then walks through the rest one at a time asking the LLM to revise its answer with each new chunk.
+    # TREE_SUMMARIZE: recursively summarises chunks pairwise/bottom-up into a final answer.
     response_mode: ResponseMode = ResponseMode.COMPACT
     logger.debug(
         f"Settings loaded: {model_config=}, {llm_provider=}, {knowledge_base_dir=}, {storage_dir=}, {chunk_size=}, {top_k=}, {hybrid_alpha=}, {response_mode=}"
@@ -107,6 +111,7 @@ def configure_llm(s: Settings = settings, force_reconfigure: bool = False) -> No
         logger.debug("LLM already configured; skipping reconfiguration.")
         return
     else:
+        logger.info("force_reconfigure is enabled or LLM is not configured; configuring LLM...")
         LISettings.llm = build_llm(s)
 
 
@@ -137,9 +142,48 @@ def configure_embeddings(s: Settings = settings, force_reconfigure: bool = False
         logger.debug("Embedding model already configured; skipping reconfiguration.")
         return
 
+    logger.info(
+        "force_reconfigure is enabled or embedding model is not configured; "
+        "configuring embedding model and chunking settings..."
+    )
     LISettings.embed_model = build_embed_model(s)
     LISettings.chunk_size = s.chunk_size
     LISettings.chunk_overlap = s.chunk_overlap
+
+
+def build_reranker(s: Settings = settings):
+    from llama_index.core.postprocessor import SentenceTransformerRerank
+
+    reranker = SentenceTransformerRerank(model=s.rerank_model, top_n=s.rerank_top_n)
+    return reranker
+
+
+def configure_reranker(s: Settings = settings, force_reconfigure: bool = False) -> None:
+    """Wire llama_index.core.Settings.reranker."""
+    logger.debug("Configuring reranker settings...")
+    from llama_index.core import Settings as LISettings
+
+    if (
+        "reranker" in LISettings.__dir__()
+        and LISettings.reranker is not None
+        and not force_reconfigure
+    ):
+        logger.debug("Reranker already configured; skipping reconfiguration.")
+        return
+
+    logger.info(
+        "force_reconfigure is enabled or reranker is not configured; configuring reranker..."
+    )
+    LISettings.reranker = build_reranker(s)
+
+
+def configure_retrieval_settings(s: Settings = settings, force_reconfigure: bool = False) -> None:
+    """Wire llama_index.core.Settings.llm AND .reranker from our config."""
+    logger.debug("Configuring Llamaindex settings...")
+
+    configure_llm(s, force_reconfigure=force_reconfigure)
+    if s.rerank_enabled:
+        configure_reranker(s, force_reconfigure=force_reconfigure)
 
 
 def configure_llamaindex_settings(s: Settings = settings, force_reconfigure: bool = False) -> None:
@@ -151,5 +195,10 @@ def configure_llamaindex_settings(s: Settings = settings, force_reconfigure: boo
     """
     logger.debug("Configuring Llamaindex settings...")
 
+    # configure_embeddings is for indexing only
     configure_embeddings(s, force_reconfigure=force_reconfigure)
+    # llm and reranker are required for retrieval
+    # llm is required for generation
     configure_llm(s, force_reconfigure=force_reconfigure)
+    if s.rerank_enabled:
+        configure_reranker(s, force_reconfigure=force_reconfigure)
