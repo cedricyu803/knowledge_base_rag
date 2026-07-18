@@ -166,9 +166,13 @@ If you don't want that dependency, everything except
 
 ## Deferred to later stages
 
-- **Stage 3 — MVP**: FastAPI backend, Streamlit chat frontend, SQLite chat
-  logging, and the guardrail pipeline (retrieval-confidence gate,
-  calibrated using this stage's retrieval metrics, + the post-hoc
-  faithfulness check on top of Stage 1's cite-or-refuse prompting).
+- **Stage 2b — Guardrail pipeline** (standalone, built directly on this
+  stage's retrieval/generation metrics): a confidence gate calibrated
+  against this stage's retrieval-score distributions, plus a post-hoc
+  faithfulness check (local hallucination cross-encoder, not the LLM-judge
+  evaluators built in this stage) with a single stricter-prompt
+  regeneration attempt on failure.
+- **Stage 3 — MVP**: FastAPI backend, Streamlit chat frontend, and SQLite
+  chat logging wrapping Stage 2b's guardrail pipeline.
 - Other extension points (vector DB swap, image captioning, MLflow
   experiment tracking) are listed in [PLAN.md](PLAN.md).
