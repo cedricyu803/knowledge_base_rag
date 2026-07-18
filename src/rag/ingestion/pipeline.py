@@ -16,19 +16,26 @@ from llama_index.core.schema import BaseNode
 from rag.config import Settings, configure_embeddings, settings
 from rag.ingestion.chunking import build_nodes
 from rag.ingestion.parser import parse_knowledge_base
+from rag.utils.helper_funcs import get_logger
+
+logger = get_logger(__name__)
 
 
 def build_index(
     s: Settings = settings, persist: bool = True
 ) -> tuple[VectorStoreIndex, list[BaseNode]]:
+    logger.debug("Configuring embeddings and chunking settings...")
     configure_embeddings(s)
 
+    logger.debug(f"Parsing knowledge base from {s.knowledge_base_dir}...")
     elements = parse_knowledge_base(s.knowledge_base_dir)
     nodes = build_nodes(elements, chunk_size=s.chunk_size, chunk_overlap=s.chunk_overlap)
 
+    logger.debug(f"Building index with {len(nodes)} nodes...")
     index = VectorStoreIndex(nodes)
 
     if persist:
+        logger.info(f"Persisting index to {s.storage_dir}...")
         s.storage_dir.mkdir(parents=True, exist_ok=True)
         index.storage_context.persist(persist_dir=str(s.storage_dir))
 
@@ -40,15 +47,20 @@ def load_index(s: Settings = settings) -> tuple[VectorStoreIndex, list[BaseNode]
     index's docstore rather than re-parsed, so the BM25 retriever (which
     needs the raw node list, not just the vector index) sees the same set.
     """
+    logger.debug(f"Loading index from {s.storage_dir}...")
     configure_embeddings(s)
 
+    logger.debug("Loading index from storage...")
     storage_context = StorageContext.from_defaults(persist_dir=str(s.storage_dir))
     index = load_index_from_storage(storage_context)
     nodes = list(index.docstore.docs.values())
+    logger.debug(f"Loaded {len(nodes)} nodes from index docstore.")
     return index, nodes
 
 
 def get_or_build_index(s: Settings = settings) -> tuple[VectorStoreIndex, list[BaseNode]]:
     if (s.storage_dir / "docstore.json").exists():
+        logger.debug("Found existing index; loading from storage...")
         return load_index(s)
+    logger.info("No existing index found; building a new one...")
     return build_index(s, persist=True)

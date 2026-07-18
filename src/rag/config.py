@@ -13,6 +13,10 @@ from pathlib import Path
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from rag.utils.helper_funcs import get_logger
+
+logger = get_logger(__name__)
+
 
 class LLMProvider(str, Enum):
     GEMINI = "gemini"
@@ -40,6 +44,10 @@ class Settings(BaseSettings):
 
     # --- Embeddings (always local/open-source) ---
     embedding_model: str = "BAAI/bge-small-en-v1.5"
+    hf_hub_offline: bool = (
+        False  # stay offline after downloading the model once, to avoid repeated downloads
+    )
+    embedding_cache_folder: str | None = None
 
     # --- Paths ---
     knowledge_base_dir: Path = Path("knowledge_base")
@@ -60,6 +68,9 @@ class Settings(BaseSettings):
 
     # --- Generation ---
     response_mode: ResponseMode = ResponseMode.COMPACT
+    logger.debug(
+        f"Settings loaded: {model_config=}, {llm_provider=}, {knowledge_base_dir=}, {storage_dir=}, {chunk_size=}, {top_k=}, {hybrid_alpha=}, {response_mode=}"
+    )
 
 
 settings = Settings()
@@ -71,6 +82,7 @@ def build_llm(s: Settings = settings):
     Imports are local to each branch so that, e.g., picking OPENAI doesn't
     require llama-index-llms-anthropic to be installed.
     """
+    logger.debug(f"Building LLM for provider {s.llm_provider}...")
     if s.llm_provider == LLMProvider.GEMINI:
         from llama_index.llms.google_genai import GoogleGenAI
 
@@ -89,7 +101,14 @@ def build_llm(s: Settings = settings):
 def build_embed_model(s: Settings = settings):
     from llama_index.embeddings.huggingface import HuggingFaceEmbedding
 
-    return HuggingFaceEmbedding(model_name=s.embedding_model)
+    logger.debug(f"Building embedding model for provider {s.embedding_model}...")
+    if s.hf_hub_offline and s.embedding_cache_folder:
+        logger.debug(f"Using offline cache folder for embeddings: {s.embedding_cache_folder}")
+        return HuggingFaceEmbedding(
+            model_name=s.embedding_model, cache_folder=s.embedding_cache_folder
+        )
+    else:
+        return HuggingFaceEmbedding(model_name=s.embedding_model)
 
 
 def configure_embeddings(s: Settings = settings) -> None:
@@ -99,6 +118,7 @@ def configure_embeddings(s: Settings = settings) -> None:
     never need a valid LLM API key to run. Call this before building or
     loading an index.
     """
+    logger.debug("Configuring embeddings and chunking settings...")
     from llama_index.core import Settings as LISettings
 
     LISettings.embed_model = build_embed_model(s)
@@ -113,6 +133,7 @@ def configure_llamaindex_settings(s: Settings = settings) -> None:
     actually *query* (not just ingest) — response synthesis needs
     `Settings.llm`, which `configure_embeddings` deliberately leaves unset.
     """
+    logger.debug("Configuring Llamaindex settings...")
     from llama_index.core import Settings as LISettings
 
     configure_embeddings(s)
