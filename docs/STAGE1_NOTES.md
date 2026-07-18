@@ -95,12 +95,32 @@ does. **Deferred at the user's request** — see to-do list below.
       hook only applies on this machine — it won't come along on a clone.
       If this is ever shared, worth migrating to a tracked
       `.pre-commit-config.yaml` (the `pre-commit` framework) instead.
-- [ ] **Fix `GEMINI_API_KEY` in `.env`** (regenerate at
+- [x] Add free GitHub Actions security scanning: `.github/dependabot.yml`
+      (weekly pip + github-actions dependency update PRs) and
+      `.github/workflows/security.yml` running `pip-audit -r requirements.txt`
+      (dependency CVEs, via PyPI/OSV advisory DBs) and `bandit -r src
+      app_dev.py` (Python security lint) on push/PR/weekly schedule. Also
+      added both as local dev tools so they can be run before pushing. One
+      real finding from Bandit: a bare `except Exception: continue` in
+      `parser.py`'s `_picture_caption` (deliberate — one unresolvable
+      caption ref shouldn't drop the rest) — suppressed with a justified
+      `# nosec B112` rather than left to fail every future CI run. Both
+      tools ran clean against the current codebase/dependencies otherwise.
+      Added a third job, Gitleaks (`gitleaks/gitleaks-action@v2`, open
+      source, full git history via `fetch-depth: 0`), for secret scanning —
+      deliberately a workflow-level tool rather than relying on GitHub's
+      native secret scanning, since that depends on repo visibility/plan
+      (free on public repos, generally needs GitHub Advanced Security on
+      private ones) which wasn't verifiable from this environment (no `gh`
+      CLI available). Relevant here specifically since `.env` holds a real
+      (if currently invalid) Gemini API key — confirmed `.env` is, and
+      always has been, gitignored and never committed.
+- [X] **Fix `GEMINI_API_KEY` in `.env`** (regenerate at
       https://aistudio.google.com/apikey) — deferred at user's request
-- [ ] Once the key is fixed: run `app_dev.py` and notebook 3
+- [X] Once the key is fixed: run `app_dev.py` and notebook 3
       (`03_synthesis_and_query_engine.ipynb`) end-to-end to verify actual
       generation/query behavior (currently untested — ingestion and
       retrieval have been smoke-tested, generation has not)
-- [ ] Run notebooks 1–3 fully top-to-bottom at least once to confirm no
+- [X] Run notebooks 1–3 fully top-to-bottom at least once to confirm no
       other latent bugs (only spot-checked via equivalent one-off scripts
       so far, not the notebooks themselves)

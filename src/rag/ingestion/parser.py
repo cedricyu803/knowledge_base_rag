@@ -78,7 +78,7 @@ def _picture_caption(item: PictureItem, doc) -> str:
     for ref in captions:
         try:
             resolved.append(ref.resolve(doc).text)
-        except Exception:
+        except Exception:  # nosec B112 - one unresolvable caption ref shouldn't drop the rest
             continue
     return " ".join(resolved)
 
