@@ -18,15 +18,28 @@ ipykernel>=7.3.0
 pandas>=2.2.0
 nest-asyncio>=1.6.0
 
+# --- Stage 2: Benchmarking suite ----------------------------------------
+# Independent cross-check for the LlamaIndex-native generation evaluators.
+# Note: pulls in a heavy transitive tree (langchain, langgraph, openai/
+# cohere/mistral clients) purely for its own LLM-wrapper plumbing -- none
+# of that is otherwise used in this project. Imported lazily (only inside
+# eval.generation_metrics.evaluate_ragas), so the rest of Stage 2 works
+# fine even without it installed.
+# Requires a `scikit-network` build (transitive dep) with no prebuilt
+# wheel for Python 3.14 on Windows yet -- installing needs the "Desktop
+# development with C++" workload from the Microsoft C++ Build Tools
+# (https://visualstudio.microsoft.com/visual-cpp-build-tools/). Same class
+# of issue as Stage 1's PyStemmer/BM25 blocker, resolved differently here.
+ragas>=0.4.3
+
 # --- Dev tooling --------------------------------------------------------
 ruff>=0.15.22
 pip-audit>=2.10.1
 bandit>=1.9.4
-
-# --- Stage 2/3 (install later, not needed yet) --------------------------
+pytest>=9.1.0
+# --- Stage 3 (install later, not needed yet) -----------------------------
 # llama-index-llms-openai
 # llama-index-llms-anthropic
-# ragas
 # fastapi
 # uvicorn
 # sqlmodel

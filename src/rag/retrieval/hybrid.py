@@ -110,3 +110,19 @@ def build_hybrid_retriever(
         mode="relative_score",
         use_async=False,
     )
+
+
+class RetrieverWithRerank(BaseRetriever):
+    # Wraps a retriever and a reranker into a single retriever that first retrieves
+    # used with llamaindex RetrieverEvaluator
+    def __init__(self, retriever, reranker):
+        self._retriever = retriever
+        self._reranker = reranker
+        super().__init__()
+
+    def _retrieve(self, query_bundle):
+        # 1. Retrieve initial set of nodes
+        nodes = self._retriever.retrieve(query_bundle)
+        # 2. Rerank the retrieved nodes
+        reranked_nodes = self._reranker.postprocess_nodes(nodes, query_bundle)
+        return reranked_nodes
