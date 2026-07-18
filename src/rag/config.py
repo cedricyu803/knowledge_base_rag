@@ -98,6 +98,18 @@ def build_llm(s: Settings = settings):
     raise ValueError(f"Unknown LLM provider: {s.llm_provider}")
 
 
+def configure_llm(s: Settings = settings, force_reconfigure: bool = False) -> None:
+    """Wire llama_index.core.Settings.llm."""
+    logger.debug("Configuring LLM settings...")
+    from llama_index.core import Settings as LISettings
+
+    if LISettings._llm is not None and not force_reconfigure:
+        logger.debug("LLM already configured; skipping reconfiguration.")
+        return
+    else:
+        LISettings.llm = build_llm(s)
+
+
 def build_embed_model(s: Settings = settings):
     from llama_index.embeddings.huggingface import HuggingFaceEmbedding
 
@@ -111,7 +123,7 @@ def build_embed_model(s: Settings = settings):
         return HuggingFaceEmbedding(model_name=s.embedding_model)
 
 
-def configure_embeddings(s: Settings = settings) -> None:
+def configure_embeddings(s: Settings = settings, force_reconfigure: bool = False) -> None:
     """Wire llama_index.core.Settings.embed_model (+ chunk defaults) only.
 
     Ingestion (parse/chunk/embed/persist) never calls the LLM, so it should
@@ -121,12 +133,16 @@ def configure_embeddings(s: Settings = settings) -> None:
     logger.debug("Configuring embeddings and chunking settings...")
     from llama_index.core import Settings as LISettings
 
+    if LISettings._embed_model is not None and not force_reconfigure:
+        logger.debug("Embedding model already configured; skipping reconfiguration.")
+        return
+
     LISettings.embed_model = build_embed_model(s)
     LISettings.chunk_size = s.chunk_size
     LISettings.chunk_overlap = s.chunk_overlap
 
 
-def configure_llamaindex_settings(s: Settings = settings) -> None:
+def configure_llamaindex_settings(s: Settings = settings, force_reconfigure: bool = False) -> None:
     """Wire llama_index.core.Settings.llm AND .embed_model from our config.
 
     Call this once at the start of any script/notebook/app that will
@@ -134,7 +150,6 @@ def configure_llamaindex_settings(s: Settings = settings) -> None:
     `Settings.llm`, which `configure_embeddings` deliberately leaves unset.
     """
     logger.debug("Configuring Llamaindex settings...")
-    from llama_index.core import Settings as LISettings
 
-    configure_embeddings(s)
-    LISettings.llm = build_llm(s)
+    configure_embeddings(s, force_reconfigure=force_reconfigure)
+    configure_llm(s, force_reconfigure=force_reconfigure)

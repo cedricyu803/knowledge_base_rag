@@ -23,6 +23,10 @@ from llama_index.core.retrievers import BaseRetriever, QueryFusionRetriever
 from llama_index.core.schema import NodeWithScore, QueryBundle, TextNode
 from rank_bm25 import BM25Okapi
 
+from rag.config import Settings, configure_llm, settings
+from rag.utils.helper_funcs import get_logger
+
+logger = get_logger(__name__)
 _TOKEN_RE = re.compile(r"\w+")
 
 
@@ -36,6 +40,17 @@ class BM25Retriever(BaseRetriever):
     Built directly on `rank_bm25.BM25Okapi` rather than a packaged
     integration so the two moving parts — tokenisation and scoring — are
     plain Python you can step through.
+
+    similarity_top_k is the number of top-scoring nodes to return,
+    which is the same as the `top_k` parameter in the Settings dataclass.
+    The BM25 retriever is used in the hybrid retrieval process,
+    where it is fused with a dense retriever to provide a more
+    comprehensive retrieval mechanism that captures both semantic
+    and exact keyword matches.
+    The `similarity_top_k` parameter allows users to control how many of the
+    highest-scoring nodes are returned from the BM25 retriever,
+    which can be useful for tuning the retrieval process based on
+    the specific needs of the application.
     """
 
     def __init__(self, nodes: list[TextNode], similarity_top_k: int = 5):
@@ -57,6 +72,7 @@ def build_hybrid_retriever(
     nodes: list[TextNode],
     similarity_top_k: int = 5,
     hybrid_alpha: float = 0.5,
+    settings: Settings = settings,
 ) -> QueryFusionRetriever:
     """Fuse a dense retriever (over `index`) with the BM25 retriever above.
 
@@ -67,6 +83,7 @@ def build_hybrid_retriever(
     `num_queries=1` disables LLM-based query rewriting/expansion — we want
     a plain fusion of the two retrievers, not an extra LLM call per query.
     """
+    configure_llm(settings)
     dense_retriever = index.as_retriever(similarity_top_k=similarity_top_k)
     sparse_retriever = BM25Retriever(nodes=nodes, similarity_top_k=similarity_top_k)
 
