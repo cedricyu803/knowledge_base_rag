@@ -21,7 +21,7 @@ nest-asyncio>=1.6.0
 # --- Dev tooling --------------------------------------------------------
 ruff>=0.14.0
 pip-audit>=2.7.0
-bandit>=1.7.0
+bandit>=1.9.4
 
 # --- Stage 2/3 (install later, not needed yet) --------------------------
 # llama-index-llms-openai
