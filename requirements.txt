@@ -1,0 +1,45 @@
+# --- Stage 1: Dev RAG --------------------------------------------------
+# Makes Python trust the same root CAs Windows already trusts, needed on
+# networks with a TLS-intercepting proxy/VPN/antivirus (huggingface.co and
+# other model-hosting domains failed cert verification without this, even
+# though pypi.org worked fine).
+pip-system-certs>=5.3
+llama-index-core>=0.14.23
+llama-index-llms-google-genai>=0.9.6
+llama-index-embeddings-huggingface>=0.7.0
+docling>=2.113.0
+sentence-transformers>=5.6.0
+rank-bm25>=0.2.2
+pydantic-settings>=2.14.2
+streamlit>=1.59.2
+python-dotenv>=1.2.2
+jupyter>=1.1.1
+ipykernel>=7.3.0
+pandas>=2.2.0
+nest-asyncio>=1.6.0
+
+# --- Stage 2: Benchmarking suite ----------------------------------------
+# Independent cross-check for the LlamaIndex-native generation evaluators.
+# Note: pulls in a heavy transitive tree (langchain, langgraph, openai/
+# cohere/mistral clients) purely for its own LLM-wrapper plumbing -- none
+# of that is otherwise used in this project. Imported lazily (only inside
+# eval.generation_metrics.evaluate_ragas), so the rest of Stage 2 works
+# fine even without it installed.
+# Requires a `scikit-network` build (transitive dep) with no prebuilt
+# wheel for Python 3.14 on Windows yet -- installing needs the "Desktop
+# development with C++" workload from the Microsoft C++ Build Tools
+# (https://visualstudio.microsoft.com/visual-cpp-build-tools/). Same class
+# of issue as Stage 1's PyStemmer/BM25 blocker, resolved differently here.
+ragas>=0.4.3
+
+# --- Dev tooling --------------------------------------------------------
+ruff>=0.15.22
+pip-audit>=2.10.1
+bandit>=1.9.4
+pytest>=9.1.0
+# --- Stage 3 (install later, not needed yet) -----------------------------
+# llama-index-llms-openai
+# llama-index-llms-anthropic
+# fastapi
+# uvicorn
+# sqlmodel
