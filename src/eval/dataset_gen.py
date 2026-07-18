@@ -21,6 +21,7 @@ import json
 import random
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from time import sleep
 
 from llama_index.core.llms import LLM
 from llama_index.core.schema import BaseNode
@@ -88,6 +89,7 @@ def generate_qa_pairs(nodes: list[BaseNode], llm: LLM) -> list[QAItem]:
     """
     items: list[QAItem] = []
     for node in nodes:
+        sleep(5)  # avoid rate-limiting / overloading the LLM
         prompt = QA_GEN_PROMPT.format(
             source_file=node.metadata.get("source_file"),
             page_number=node.metadata.get("page_number"),
@@ -96,8 +98,8 @@ def generate_qa_pairs(nodes: list[BaseNode], llm: LLM) -> list[QAItem]:
         try:
             response = llm.complete(prompt)
             question, answer = _parse_qa_response(response.text)
-        except Exception:
-            logger.warning(f"Skipping node {node.node_id}: QA generation/parsing failed")
+        except Exception as e:
+            logger.warning(f"Skipping node {node.node_id}: QA generation/parsing failed: {e}")
             continue
 
         items.append(

@@ -17,6 +17,7 @@ sometimes hard-to-build transitive dependencies).
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 
 from llama_index.core.evaluation import (
@@ -27,9 +28,20 @@ from llama_index.core.evaluation import (
 from llama_index.core.query_engine import RetrieverQueryEngine
 
 from eval.dataset_gen import QAItem
+from rag.config import settings
 from rag.utils.helper_funcs import get_logger
 
 logger = get_logger(__name__)
+
+
+def _throttle() -> None:
+    """Sleep between successive LLM calls (query + judge calls add up fast
+    across a QA dataset/config sweep and can trip the Gemini free tier's
+    per-minute rate limit, "429 RESOURCE_EXHAUSTED"). Set
+    `eval_llm_request_delay_seconds` to 0 to disable.
+    """
+    if settings.eval_llm_request_delay_seconds > 0:
+        time.sleep(settings.eval_llm_request_delay_seconds)
 
 
 @dataclass
@@ -57,14 +69,17 @@ def evaluate_faithfulness_relevancy(
     per_query: list[dict[str, float]] = []
     for item in qa_dataset:
         response = query_engine.query(item.query)
+        _throttle()
         contexts = [n.node.get_content() for n in response.source_nodes]
 
         faithfulness_result = faithfulness_eval.evaluate(
             query=item.query, response=str(response), contexts=contexts
         )
+        _throttle()
         relevancy_result = relevancy_eval.evaluate(
             query=item.query, response=str(response), contexts=contexts
         )
+        _throttle()
         per_query.append(
             {
                 "faithfulness": float(faithfulness_result.passing),
@@ -89,9 +104,11 @@ def evaluate_correctness(
     per_query: list[dict[str, float]] = []
     for item in qa_dataset:
         response = query_engine.query(item.query)
+        _throttle()
         result = correctness_eval.evaluate(
             query=item.query, response=str(response), reference=item.gold_answer
         )
+        _throttle()
         score = (result.score or 0.0) / 5.0
         per_query.append({"correctness": score})
     return GenerationEvalSummary(
@@ -116,6 +133,7 @@ def evaluate_ragas(
         from ragas.embeddings import LlamaIndexEmbeddingsWrapper
         from ragas.llms import LlamaIndexLLMWrapper
         from ragas.metrics import AnswerRelevancy, ContextPrecision, ContextRecall, Faithfulness
+        from ragas.run_config import RunConfig
     except ImportError as exc:
         raise ImportError(
             "evaluate_ragas requires the optional `ragas` dependency "
@@ -130,6 +148,7 @@ def evaluate_ragas(
     samples = []
     for item in qa_dataset:
         response = query_engine.query(item.query)
+        _throttle()
         contexts = [n.node.get_content() for n in response.source_nodes]
         samples.append(
             SingleTurnSample(
@@ -140,11 +159,15 @@ def evaluate_ragas(
             )
         )
 
+    # max_workers=1: ragas's own executor defaults to 16 concurrent async
+    # calls, which fires well past the Gemini free tier's per-minute rate
+    # limit ("429 RESOURCE_EXHAUSTED") in one burst -- serialize it instead.
     result = ragas_evaluate(
         dataset=EvaluationDataset(samples=samples),
         metrics=[Faithfulness(), AnswerRelevancy(), ContextPrecision(), ContextRecall()],
         llm=ragas_llm,
         embeddings=ragas_embeddings,
+        run_config=RunConfig(max_workers=1),
     )
 
     df = result.to_pandas()

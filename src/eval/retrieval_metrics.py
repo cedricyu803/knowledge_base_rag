@@ -119,7 +119,7 @@ def evaluate_retriever(
 
 
 def evaluate_retriever_llamaindex(
-    retriever: BaseRetriever, qa_dataset: list[QAItem]
+    retriever: BaseRetriever, qa_dataset: list[QAItem] = None, k: int | None = None
 ) -> RetrievalEvalSummary:
     """Cross-check: same dataset, scored via LlamaIndex's own
     `RetrieverEvaluator` instead of the hand-rolled functions above.

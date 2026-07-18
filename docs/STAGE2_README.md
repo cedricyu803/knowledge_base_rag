@@ -131,6 +131,7 @@ If you don't want that dependency, everything except
 |---|---|---|
 | `eval_sample_size` / `eval_seed` | `config.py` | How many nodes `dataset_gen` samples for QA generation, and the reproducible sampling seed |
 | `eval_dataset_path` / `eval_results_dir` | `config.py` | Where the QA set and sweep results are read/written |
+| `eval_llm_request_delay_seconds` | `config.py` | Seconds slept between successive LLM calls in `generation_metrics.py` (default 2.0) — raise this if you hit `429 RESOURCE_EXHAUSTED`, or set to `0` to disable |
 | `RETRIEVAL_GRID` / `GENERATION_GRID` / `CHUNKING_GRID` | `eval/run_benchmark.py` | The sweep grids (edit directly to change what gets compared) |
 | `--include-generation` / `--include-ragas` / `--sweep-chunking` | `run_benchmark` CLI | Opt-in to the more expensive sweeps (real LLM calls, or a slow re-parse per chunk_size) |
 
@@ -149,7 +150,12 @@ If you don't want that dependency, everything except
 - **Full sweeps cost real Gemini quota.** `run_benchmark.py`'s default
   retrieval-only sweep makes no LLM calls, but `--include-generation`
   means one LLM call (plus judge calls) per query per config — keep the QA
-  set and grids small unless you mean to spend the quota.
+  set and grids small unless you mean to spend the quota. A real run can
+  still trip the free tier's per-minute rate limit (`429
+  RESOURCE_EXHAUSTED`); `generation_metrics.py` throttles between calls
+  via `eval_llm_request_delay_seconds` (default 2.0s) and caps ragas's own
+  internal concurrency to 1 worker — raise the delay further if you still
+  hit it.
 - **`data/` is entirely gitignored** (inherited from Stage 1's
   `.gitignore`), so `qa_dataset.jsonl` and every `results/*.json` /
   `comparison.csv` are local-only and won't be committed. Worth revisiting

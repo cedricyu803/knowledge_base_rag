@@ -73,6 +73,42 @@ failure per-job internally (returns `NaN` instead of raising), so that
 cell separately detects and reports all-`NaN` results rather than
 displaying them as if they were real scores.
 
+**5. Two real bugs surfaced only by running the actual full sweep**
+Smoke tests used small, hand-built configs and never exercised
+`run_benchmark.py`'s CLI/grid path end-to-end, which is exactly where
+these hid:
+- `GENERATION_GRID` originally listed `response_mode` as plain strings
+  (`"compact"`/`"refine"`). `Settings.model_copy(update=...)` sets fields
+  directly without pydantic's usual validation/coercion (unlike the
+  constructor), so `cfg.response_mode` stayed a raw `str` instead of a
+  `ResponseMode`, and `build_synthesizer`'s `response_mode.value` call
+  raised `AttributeError: 'str' object has no attribute 'value'`. Fixed by
+  putting `ResponseMode.COMPACT`/`ResponseMode.REFINE` enum members
+  directly in the grid, and added a `_plain()` helper so the enum's
+  qualified `__str__` ("ResponseMode.COMPACT") doesn't leak into config
+  ids/filenames/CSV columns either.
+- `--include-generation` was wired as `action="store_false"` — inverted:
+  it defaulted to `True` (the expensive generation sweep ran even without
+  the flag) and passing the flag actually disabled it. Fixed to
+  `store_true`. Neither of these surfaced in this session's smoke tests
+  because they used small hand-built configs, not the real CLI/grid path
+  — a reminder that "the wiring works" and "the wiring works when driven
+  from the actual entry point" are different claims.
+
+**6. Gemini free-tier rate limit (`429 RESOURCE_EXHAUSTED`) during the
+real generation sweep**
+`evaluate_faithfulness_relevancy`/`evaluate_correctness` fire 2-3 LLM
+calls per QA row (query + judge calls) back to back with no throttling,
+and `ragas`'s own executor defaults to 16 concurrent async calls on top of
+that — both blow past the free tier's per-minute quota once a real
+(non-toy) QA set and sweep are involved. Fixed with a new
+`eval_llm_request_delay_seconds` setting (`config.py`/`.env.example`,
+default 2.0s), a `_throttle()` helper called after every LLM-invoking step
+in `generation_metrics.py`'s per-query loops, and `run_config=
+RunConfig(max_workers=1)` passed to ragas's `evaluate()` to serialize its
+internal batch instead of firing it all at once. Set the delay to `0` to
+disable if your quota tier can handle the burst.
+
 ---
 
 ## To-do list — Stage 2 (Benchmarking Suite)
@@ -121,11 +157,14 @@ displaying them as if they were real scores.
       surfaced and worked around the ipykernel/`aiohttp` issue (#4 above)
       along the way
 - [x] Write `docs/STAGE2_README.md` / `docs/STAGE2_NOTES.md`
-- [ ] Run the full 30-node `dataset_gen` + full `run_benchmark.py`
-      (including `--include-generation --include-ragas`) — deliberately
-      left to the user to control Gemini API spend; this session only ran
-      small smoke tests (5 nodes, 2-3 queries)
-- [ ] Once the full sweep has run: hand-curate `qa_dataset.jsonl` down to
+- [x] User ran the real `run_benchmark.py --include-generation
+      --include-ragas` against their own Gemini quota — surfaced and
+      fixed issue #5 (the `response_mode` coercion crash and the inverted
+      `--include-generation` flag) and issue #6 (the `429
+      RESOURCE_EXHAUSTED` rate limit)
+- [ ] Re-run the full sweep end-to-end now that #5/#6 are fixed, and
+      confirm it completes clean with the throttling in place
+- [ ] Once a full sweep has run clean: hand-curate `qa_dataset.jsonl` down to
       a trusted subset (per PLAN.md, auto-generated pairs alone aren't a
       trustworthy gold set) and use the retrieval-metric results to
       calibrate Stage 3's confidence-gate threshold

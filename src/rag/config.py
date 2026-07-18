@@ -58,6 +58,11 @@ class Settings(BaseSettings):
     eval_results_dir: Path = Path("data/eval/results")
     eval_sample_size: int = 30  # nodes sampled for LLM-generated QA pairs
     eval_seed: int = 42  # reproducible node sampling
+    # Delay between successive LLM calls in eval/generation_metrics.py's
+    # per-query loops (query + judge calls add up fast across a QA
+    # dataset/config sweep and can trip the Gemini free tier's per-minute
+    # rate limit, "429 RESOURCE_EXHAUSTED"). 0 disables throttling.
+    eval_llm_request_delay_seconds: float = 3.0
 
     # --- Chunking ---
     chunk_size: int = 512

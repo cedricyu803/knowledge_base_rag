@@ -27,6 +27,7 @@ def build_query_engine(
     retriever = build_hybrid_retriever(
         index=index,
         nodes=nodes,
+        settings=s,
         similarity_top_k=s.top_k,
         hybrid_alpha=s.hybrid_alpha,
         force_reconfigure=force_reconfigure,

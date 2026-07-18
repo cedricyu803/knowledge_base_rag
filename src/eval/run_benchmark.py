@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
+from enum import Enum
 from pathlib import Path
 from typing import Any
 
@@ -41,7 +42,13 @@ from eval.generation_metrics import (
     evaluate_ragas,
 )
 from eval.retrieval_metrics import evaluate_retriever, evaluate_retriever_llamaindex
-from rag.config import Settings, configure_llamaindex_settings, configure_reranker, settings
+from rag.config import (
+    ResponseMode,
+    Settings,
+    configure_llamaindex_settings,
+    configure_reranker,
+    settings,
+)
 from rag.ingestion.pipeline import build_index, get_or_build_index
 from rag.query_engine import build_query_engine
 from rag.retrieval.hybrid import build_hybrid_retriever
@@ -52,11 +59,17 @@ logger = get_logger(__name__)
 RETRIEVAL_GRID: dict[str, list[Any]] = {
     "top_k": [3, 5, 10],
     "hybrid_alpha": [0.0, 0.5, 1.0],
-    "rerank_enabled": [False, True],
+    # "rerank_enabled": [False, True],
+    "rerank_enabled": [False],
 }
 GENERATION_GRID: dict[str, list[Any]] = {
-    "rerank_enabled": [False, True],
-    "response_mode": ["compact", "refine"],
+    # "rerank_enabled": [False, True],
+    "rerank_enabled": [False],
+    # Enum members, not raw strings: `Settings.model_copy(update=...)` sets
+    # fields directly without pydantic's usual validation/coercion, so a
+    # plain string here would reach `build_synthesizer` as a `str` instead
+    # of `ResponseMode`, and `response_mode.value` would raise.
+    "response_mode": [ResponseMode.COMPACT, ResponseMode.REFINE],
 }
 CHUNKING_GRID: dict[str, list[Any]] = {
     "chunk_size": [256, 512, 1024],
@@ -68,8 +81,16 @@ def _grid_configs(grid: dict[str, list[Any]]) -> list[dict[str, Any]]:
     return [dict(zip(keys, values, strict=True)) for values in itertools.product(*grid.values())]
 
 
+def _plain(overrides: dict[str, Any]) -> dict[str, Any]:
+    # `ResponseMode` is a `(str, Enum)` mix-in whose default `__str__`
+    # returns "ResponseMode.COMPACT", not the bare value -- unwrap via
+    # `.value` so config ids/filenames/CSV columns read "compact", not that
+    # qualified form.
+    return {k: (v.value if isinstance(v, Enum) else v) for k, v in overrides.items()}
+
+
 def _config_id(overrides: dict[str, Any]) -> str:
-    return "_".join(f"{k}={v}" for k, v in sorted(overrides.items()))
+    return "_".join(f"{k}={v}" for k, v in sorted(_plain(overrides).items()))
 
 
 def _build_scored_retriever(
@@ -131,7 +152,7 @@ def run_retrieval_sweep(
         hand = evaluate_retriever(retriever, qa_dataset)
         cross_check = evaluate_retriever_llamaindex(retriever, qa_dataset)
 
-        row: dict[str, Any] = {"config_id": config_id, **overrides}
+        row: dict[str, Any] = {"config_id": config_id, **_plain(overrides)}
         row.update({f"hand_{k}": v for k, v in hand.aggregate.items()})
         row.update({f"llamaindex_{k}": v for k, v in cross_check.aggregate.items()})
         rows.append(row)
@@ -158,7 +179,7 @@ def run_generation_sweep(
         fr = evaluate_faithfulness_relevancy(query_engine, qa_dataset)
         correctness = evaluate_correctness(query_engine, qa_dataset)
 
-        row: dict[str, Any] = {"config_id": config_id, **overrides}
+        row: dict[str, Any] = {"config_id": config_id, **_plain(overrides)}
         row.update(fr.aggregate)
         row.update(correctness.aggregate)
 
@@ -188,6 +209,7 @@ def main() -> None:
     s = settings
     dataset_path = args.dataset_path or s.eval_dataset_path
     qa_dataset = load_qa_dataset(dataset_path)
+    # qa_dataset = qa_dataset[:3]
     logger.info(f"Loaded {len(qa_dataset)} QA rows from {dataset_path}")
 
     configure_llamaindex_settings(s)
