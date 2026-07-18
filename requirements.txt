@@ -32,6 +32,13 @@ nest-asyncio>=1.6.0
 # of issue as Stage 1's PyStemmer/BM25 blocker, resolved differently here.
 ragas>=0.4.3
 
+# --- Stage 2b: Guardrail pipeline ----------------------------------------
+# The post-hoc faithfulness check reuses the sentence-transformers already
+# installed above (CrossEncoder) -- no new package for that. matplotlib is
+# added only for notebooks/09_guardrail_pipeline_calibration.ipynb's
+# threshold-calibration score-distribution plots.
+matplotlib>=3.11.1
+
 # --- Dev tooling --------------------------------------------------------
 ruff>=0.15.22
 pip-audit>=2.10.1

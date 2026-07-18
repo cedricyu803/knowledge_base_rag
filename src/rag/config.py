@@ -83,6 +83,53 @@ class Settings(BaseSettings):
     # REFINE: starts an answer from the first chunk, then walks through the rest one at a time asking the LLM to revise its answer with each new chunk.
     # TREE_SUMMARIZE: recursively summarises chunks pairwise/bottom-up into a final answer.
     response_mode: ResponseMode = ResponseMode.COMPACT
+
+    # --- Guardrails (Stage 2b) ---
+    # Top retrieved-node score below which the confidence gate refuses
+    # without calling the LLM at all. Two separate thresholds because the
+    # *distributions* differ sharply even though both are nominally [0, 1]:
+    # `sentence-transformers.CrossEncoder` defaults to a Sigmoid activation
+    # for single-label rerankers like `BAAI/bge-reranker-base` (confirmed
+    # directly -- `SentenceTransformerRerank` doesn't override it), so its
+    # score IS bounded to [0, 1] just like the fused dense/BM25
+    # `relative_score`. But the fused score compresses everything into a
+    # narrow band near the top (whatever wins position 1 of either
+    # component retriever gets a floor near its fusion weight, ~0.5 here,
+    # regardless of true relevance) while the reranker cleanly separates
+    # relevant from irrelevant near 0 vs. near 1 -- see
+    # Calibrated in notebooks/09_guardrail_pipeline_calibration.ipynb by
+    # sweeping candidate thresholds against qa_dataset.jsonl (should answer)
+    # + adversarial_queries.jsonl (should refuse) top-1 retrieval scores:
+    # 0.5087 (no rerank, accuracy=0.833) and 0.0398 (rerank on,
+    # accuracy=0.938) on that run. Small dataset (30 + 18 queries) -- treat
+    # as an evidence-based starting point, not a permanent constant; re-run
+    # the notebook if the knowledge base or either dataset changes.
+    confidence_threshold: float = 0.5087
+    confidence_threshold_rerank_on: float = 0.0398
+    # Local NLI cross-encoder (via sentence-transformers) used for the
+    # post-hoc faithfulness check -- deliberately not the heavier LLM-judge
+    # FaithfulnessEvaluator used offline in Stage 2's benchmark sweeps, so
+    # this can run in the hot path on every query. Vectara's purpose-built
+    # hallucination_evaluation_model was tried first (per PLAN.md) but its
+    # custom `trust_remote_code` model class is incompatible with the
+    # installed `transformers` version in this environment (AttributeError
+    # in `mark_tied_weights_as_initialized` -- see STAGE2B_NOTES.md); a
+    # standard NLI model (premise=context, hypothesis=answer,
+    # score=P(entailment)) is used instead.
+    faithfulness_model: str = "cross-encoder/nli-deberta-v3-base"
+    # Calibrated in notebooks/09_guardrail_pipeline_calibration.ipynb:
+    # gold_answer scored against its own source node ("faithful", label
+    # True) vs. against a different, unrelated node ("unfaithful", label
+    # False), swept offline with no LLM calls. 0.0845 on that run
+    # (accuracy=0.917) -- note this is a NLI *entailment probability*, not
+    # a percentage of "how faithful"; real grounded answers cluster near 1
+    # and mismatched ones near 0, so the useful threshold sits low, not at
+    # 0.5. See the module docstring in guardrails/faithfulness_check.py for
+    # why citations are stripped before scoring (they'd otherwise crater
+    # every real answer's score regardless of faithfulness).
+    faithfulness_threshold: float = 0.0845
+    guardrail_regenerate_on_faithfulness_fail: bool = True
+    guardrail_max_regeneration_attempts: int = 1
     logger.debug(
         f"Settings loaded: {model_config=}, {llm_provider=}, {knowledge_base_dir=}, {storage_dir=}, {chunk_size=}, {top_k=}, {hybrid_alpha=}, {response_mode=}"
     )

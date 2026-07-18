@@ -166,10 +166,10 @@ If you don't want that dependency, everything except
 
 ## Deferred to later stages
 
-- **Stage 2b — Guardrail pipeline** (standalone, built directly on this
-  stage's retrieval/generation metrics): a confidence gate calibrated
+- **Stage 2b — Guardrail pipeline** (complete — see
+  [STAGE2B_README.md](STAGE2B_README.md)): a confidence gate calibrated
   against this stage's retrieval-score distributions, plus a post-hoc
-  faithfulness check (local hallucination cross-encoder, not the LLM-judge
+  faithfulness check (local NLI cross-encoder, not the LLM-judge
   evaluators built in this stage) with a single stricter-prompt
   regeneration attempt on failure.
 - **Stage 3 — MVP**: FastAPI backend, Streamlit chat frontend, and SQLite

@@ -23,15 +23,26 @@ make this concrete rather than taking it on faith.
 from __future__ import annotations
 
 from llama_index.core import get_response_synthesizer
+from llama_index.core.prompts import BasePromptTemplate
 from llama_index.core.response_synthesizers import BaseSynthesizer
 
 from rag.config import ResponseMode
 from rag.generation.prompts import QA_TEMPLATE, REFINE_TEMPLATE
 
 
-def build_synthesizer(response_mode: ResponseMode = ResponseMode.COMPACT) -> BaseSynthesizer:
+def build_synthesizer(
+    response_mode: ResponseMode = ResponseMode.COMPACT,
+    text_qa_template: BasePromptTemplate = QA_TEMPLATE,
+    refine_template: BasePromptTemplate = REFINE_TEMPLATE,
+) -> BaseSynthesizer:
+    """`text_qa_template`/`refine_template` default to the standard
+    cite-or-refuse templates; Stage 2b's guardrail pipeline passes
+    `STRICT_QA_TEMPLATE`/`STRICT_REFINE_TEMPLATE` instead for its single
+    regeneration attempt after a failed faithfulness check, reusing this
+    same builder rather than duplicating `get_response_synthesizer` wiring.
+    """
     return get_response_synthesizer(
         response_mode=response_mode.value,
-        text_qa_template=QA_TEMPLATE,
-        refine_template=REFINE_TEMPLATE,
+        text_qa_template=text_qa_template,
+        refine_template=refine_template,
     )
