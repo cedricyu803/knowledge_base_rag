@@ -29,8 +29,19 @@ jobs:
         run: pip install pip-audit
       # Audits requirements.txt directly (no need to install docling/torch/etc.
       # into the runner) against the PyPI/OSV advisory databases.
+      #
+      # Ignored, no fix available upstream yet for either (re-check periodically):
+      # - PYSEC-2026-3046 (ragas SSRF in multi_modal_faithfulness/util.py):
+      #   we never call that metric, and retrieved_contexts is always our own
+      #   local knowledge base, never attacker-controlled input.
+      # - PYSEC-2026-2447 (diskcache pickle RCE, transitive via ragas):
+      #   requires attacker write access to the cache dir, not applicable to
+      #   this single-user dev setup.
       - name: Audit requirements.txt
-        run: pip-audit -r requirements.txt --desc
+        run: >
+          pip-audit -r requirements.txt --desc
+          --ignore-vuln PYSEC-2026-3046
+          --ignore-vuln PYSEC-2026-2447
 
   code-scan:
     name: Bandit (Python security lint)
