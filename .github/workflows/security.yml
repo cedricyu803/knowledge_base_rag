@@ -1,0 +1,64 @@
+name: Security scans
+
+on:
+  push:
+    branches: [main, dev1]
+  pull_request:
+  schedule:
+    # Weekly, independent of code changes — catches a CVE newly disclosed
+    # against a dependency version this repo already has pinned.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+# Restrictive default; secret-scan below grants itself the extra scope it
+# needs (pull-requests: read) rather than widening this for every job.
+permissions:
+  contents: read
+
+jobs:
+  dependency-audit:
+    name: pip-audit (dependency vulnerabilities)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pip-audit
+        run: pip install pip-audit
+      # Audits requirements.txt directly (no need to install docling/torch/etc.
+      # into the runner) against the PyPI/OSV advisory databases.
+      - name: Audit requirements.txt
+        run: pip-audit -r requirements.txt --desc
+
+  code-scan:
+    name: Bandit (Python security lint)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Bandit
+        run: pip install bandit
+      - name: Run Bandit
+        run: bandit -r src app_dev.py
+
+  secret-scan:
+    name: Gitleaks (secret scanning)
+    runs-on: ubuntu-latest
+    # gitleaks-action calls GET /pulls/{n}/commits on PR runs to determine
+    # the commit range to scan, which needs pull-requests: read — without
+    # this it 403s with "Resource not accessible by integration".
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history, not just this diff — catches a secret committed in the past
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # GITLEAKS_LICENSE is only required for GitHub Organization-owned
+          # repos; free for personal-account repos like this one.

@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "knowledge-base-rag"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["*.ipynb"]
+
+[tool.ruff.lint]
+extend-select = ["I", "UP"]
+# UP042: str+Enum is kept deliberately (StrEnum's __str__ returns the bare
+# value, which would change existing f-string/logging output).
+ignore = ["UP042"]

@@ -1,0 +1,16 @@
+version: 2
+updates:
+  # Pinned versions in requirements.txt can go stale/vulnerable even without
+  # code changes — Dependabot opens a PR when a newer (or fixed) version exists.
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+
+  # Keeps Action versions (e.g. actions/checkout@vX) used in .github/workflows
+  # current too — an outdated Action is itself a supply-chain risk.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
