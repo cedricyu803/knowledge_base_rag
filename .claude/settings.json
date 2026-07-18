@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -c ' *)",
+      "Bash(pip show *)",
+      "Bash(python -c \"import rag; print\\(rag.__file__\\)\")",
+      "Bash(pip download *)",
+      "Bash(pip install *)",
+      "Bash(python -c \"import ragas; print\\('ragas import ok', ragas.__version__\\)\")"
+    ]
+  }
+}

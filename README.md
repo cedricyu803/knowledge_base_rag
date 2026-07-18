@@ -18,10 +18,11 @@ OpenAI/Anthropic swappable via config).
       hybrid (dense + BM25) retrieval with optional reranking, cite-or-refuse
       generation, a Streamlit dev-tuning UI, walkthrough notebooks. See
       [docs/STAGE1_README.md](docs/STAGE1_README.md).
-- [ ] **Stage 2 — Benchmarking suite**: labelled retrieval metrics
+- [x] **Stage 2 — Benchmarking suite**: labelled retrieval metrics
       (Recall@k, NDCG@k, MRR, ...) and generation metrics (faithfulness,
       relevancy, correctness) via LlamaIndex evaluators + a RAGAS
-      cross-check, swept across ingestion/retrieval/generation parameters.
+      cross-check, swept across retrieval/generation parameters. See
+      [docs/STAGE2_README.md](docs/STAGE2_README.md).
 - [ ] **Stage 3 — MVP**: FastAPI backend + Streamlit chat frontend, chat
       session logging, and a guardrail pipeline (retrieval-confidence gate
       + post-hoc faithfulness check on top of Stage 1's prompting).
@@ -37,6 +38,10 @@ detailed, stage-specific write-ups.)*
   and architecture in detail.
 - [docs/STAGE1_NOTES.md](docs/STAGE1_NOTES.md) — issues hit while building
   Stage 1 and the detailed task log.
+- [docs/STAGE2_README.md](docs/STAGE2_README.md) — Stage 2 setup, usage,
+  and architecture in detail.
+- [docs/STAGE2_NOTES.md](docs/STAGE2_NOTES.md) — issues hit while building
+  Stage 2 and the detailed task log.
 
 ## Quick start
 

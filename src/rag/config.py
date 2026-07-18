@@ -53,6 +53,12 @@ class Settings(BaseSettings):
     knowledge_base_dir: Path = Path("knowledge_base")
     storage_dir: Path = Path("data/storage")
 
+    # --- Eval (Stage 2) ---
+    eval_dataset_path: Path = Path("data/eval/qa_dataset.jsonl")
+    eval_results_dir: Path = Path("data/eval/results")
+    eval_sample_size: int = 30  # nodes sampled for LLM-generated QA pairs
+    eval_seed: int = 42  # reproducible node sampling
+
     # --- Chunking ---
     chunk_size: int = 512
     chunk_overlap: int = 50
