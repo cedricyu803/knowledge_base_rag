@@ -115,6 +115,15 @@ does. **Deferred at the user's request** — see to-do list below.
       CLI available). Relevant here specifically since `.env` holds a real
       (if currently invalid) Gemini API key — confirmed `.env` is, and
       always has been, gitignored and never committed.
+- [x] **Fix: Gitleaks failed on the first real PR** with `403 Resource not
+      accessible by integration` on `GET /pulls/{n}/commits`. Cause:
+      `gitleaks-action` needs `pull-requests: read` on `GITHUB_TOKEN` to
+      determine which commits to scan on a PR run, and no `permissions:`
+      block had been declared, so the token fell back to the repo's
+      default policy (which didn't include that scope). Fixed by adding an
+      explicit restrictive top-level `permissions: contents: read` plus a
+      `pull-requests: read` override scoped to just the `secret-scan` job
+      (least-privilege — the other two jobs don't need it).
 - [X] **Fix `GEMINI_API_KEY` in `.env`** (regenerate at
       https://aistudio.google.com/apikey) — deferred at user's request
 - [X] Once the key is fixed: run `app_dev.py` and notebook 3
