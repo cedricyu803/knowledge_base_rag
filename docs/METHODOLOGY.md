@@ -277,7 +277,7 @@ to score anything against, and hand-writing enough of these to be
 statistically meaningful is slow.
 
 **This project's approach — bootstrap, then hand-curate:**
-`eval/dataset_gen.py` samples nodes from the already-built index (a fixed,
+`rag/eval/dataset_gen.py` samples nodes from the already-built index (a fixed,
 reproducible random sample via `eval_seed`) and makes **one LLM call per
 node**, asking the LLM to write a question answerable *only* from that
 node's text, plus a short reference answer. The result
@@ -321,7 +321,7 @@ number — no model, no randomness, fully auditable by hand.
 | **NDCG@k** (Normalized Discounted Cumulative Gain) | `DCG = Σ 1/log2(rank+1)` over hits in the top-`k`, divided by the ideal DCG (all relevant nodes ranked first). | Like MRR but accounts for *all* relevant hits in the top-`k`, not just the first — a more complete "quality of the ranking" score. |
 
 Implemented twice, deliberately: hand-rolled from the formulas above
-(`eval/retrieval_metrics.py`), then cross-checked against LlamaIndex's own
+(`rag/eval/retrieval_metrics.py`), then cross-checked against LlamaIndex's own
 packaged `RetrieverEvaluator` on the same dataset. In this project's runs,
 the two have agreed exactly on every check — the cross-check exists
 specifically to catch a subtle bug in the hand-rolled version (e.g., an
@@ -392,7 +392,7 @@ Every tunable parameter (`chunk_size`, `top_k`, `hybrid_alpha`,
 `rerank_enabled`, `response_mode`, …) lives in one `Settings` object
 (`rag/config.py`). Every pipeline stage reads from it rather than
 hard-coding values. This is *why* a benchmark sweep is possible at all:
-`eval/run_benchmark.py` builds a modified copy of `Settings`
+`rag/eval/run_benchmark.py` builds a modified copy of `Settings`
 (`Settings.model_copy(update=...)`) per config and rebuilds the retriever/
 query engine from it, reusing the exact same `rag.retrieval.hybrid`/
 `rag.query_engine` code Stage 1 uses — tuning never means editing pipeline
@@ -600,7 +600,7 @@ structurally cannot produce. This is a case where bootstrapping the usual
 way is the wrong tool for the job — the dataset needs a human bringing in
 knowledge about what's genuinely *outside* the source material.
 
-**Composition** (`eval/adversarial_dataset.py`, 18 queries total, two
+**Composition** (`rag/eval/adversarial_dataset.py`, 18 queries total, two
 deliberately different flavors of "should refuse"):
 
 - **Off-domain** (10 queries): clearly unrelated subject matter entirely
@@ -629,7 +629,7 @@ the gold answer against its own context as a "should pass" pair.
 ### 4b.6 Threshold calibration methodology
 
 All three thresholds are calibrated with the same **pure, model-agnostic
-sweep** (`eval/threshold_calibration.py`), deliberately decoupled from
+sweep** (`rag/eval/threshold_calibration.py`), deliberately decoupled from
 *how* the `(score, should_pass)` pairs were produced:
 
 1. `candidate_thresholds(scores)` generates an evenly spaced grid spanning

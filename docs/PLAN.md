@@ -25,6 +25,7 @@ knowledge_base_rag/
     storage/                          # persisted LlamaIndex StorageContext (docstore, index store, in-memory vector store JSON)
     eval/
       qa_dataset.jsonl                # labelled (query -> relevant node ids / gold answer) eval set
+      adversarial_queries.jsonl       # hand-written out-of-domain/unanswerable queries (Stage 2b)
       results/                        # one file per benchmark run/config sweep
   src/
     rag/
@@ -46,13 +47,13 @@ knowledge_base_rag/
         pipeline.py                    # orchestrates gate -> generate -> verify -> regenerate-once -> accept/fallback
       query_engine.py                 # wires retriever + postprocessors + synthesizer into one callable (unchanged by
                                        # Stage 2b -- guardrails/pipeline.py calls its .retrieve()/.synthesize() directly)
-    eval/
-      retrieval_metrics.py           # hand-implemented Hit Rate/MRR/Recall@k/Precision@k/NDCG@k (+ cross-check vs LlamaIndex's RetrieverEvaluator)
-      generation_metrics.py           # LlamaIndex evaluators (Faithfulness/Relevancy/Correctness) + RAGAS wrappers
-      dataset_gen.py                  # LLM-assisted QA pair generation from nodes + manual curation helper
-      adversarial_dataset.py          # Stage 2b: hand-written out-of-domain/unanswerable queries for threshold calibration
-      threshold_calibration.py        # Stage 2b: sweep candidate thresholds against (score, should_pass) pairs
-      run_benchmark.py                # sweeps configs from config.py across the labelled set, writes comparison table
+      eval/                            # note: nested under rag/, imported as rag.eval.*
+        retrieval_metrics.py           # hand-implemented Hit Rate/MRR/Recall@k/Precision@k/NDCG@k (+ cross-check vs LlamaIndex's RetrieverEvaluator)
+        generation_metrics.py           # LlamaIndex evaluators (Faithfulness/Relevancy/Correctness) + RAGAS wrappers
+        dataset_gen.py                  # LLM-assisted QA pair generation from nodes + manual curation helper
+        adversarial_dataset.py          # Stage 2b: hand-written out-of-domain/unanswerable queries for threshold calibration
+        threshold_calibration.py        # Stage 2b: sweep candidate thresholds against (score, should_pass) pairs
+        run_benchmark.py                # sweeps configs from config.py across the labelled set, writes comparison table
     api/
       main.py                        # FastAPI: /chat, /sessions, /health
       schemas.py
@@ -93,16 +94,16 @@ knowledge_base_rag/
 
 ## Stage 2 — Benchmarking suite
 
-**Labelled eval set (`eval/dataset_gen.py`)**
+**Labelled eval set (`rag/eval/dataset_gen.py`)**
 - Bootstrap via LLM-generated (query → source node) pairs from the indexed nodes, then hand-curate/trim a trusted subset — auto-generated pairs alone aren't a trustworthy gold set. Store as `data/eval/qa_dataset.jsonl` (query, relevant node/page ids, optional gold answer).
 
-**Retrieval metrics (`eval/retrieval_metrics.py`)**
+**Retrieval metrics (`rag/eval/retrieval_metrics.py`)**
 - Hand-implement Hit Rate, MRR, Recall@k, Precision@k, NDCG@k against the labelled set (pedagogically worthwhile — these are simple formulas), then cross-check against LlamaIndex's built-in `RetrieverEvaluator` for the same numbers.
 
-**Generation metrics (`eval/generation_metrics.py`)**
+**Generation metrics (`rag/eval/generation_metrics.py`)**
 - LlamaIndex evaluators first: `FaithfulnessEvaluator` (is the answer entailed by retrieved context — the core anti-hallucination signal), `RelevancyEvaluator`, `CorrectnessEvaluator` (needs gold answers). Then run the same outputs through RAGAS (`faithfulness`, `answer_relevancy`, `context_precision`/`recall`) as an independent cross-check — different prompting/methodology, good sanity check on whether "faithfulness" numbers agree.
 
-**Benchmark runner (`eval/run_benchmark.py`)**
+**Benchmark runner (`rag/eval/run_benchmark.py`)**
 - Sweeps configs (chunk_size, top_k, hybrid alpha, rerank on/off, response_mode) from `rag/config.py` across the same labelled set, writing one result file per config to `data/eval/results/` plus a comparison table. This sweep-and-compare loop is the actual evidence of tuning, not just a single number.
 
 ---
@@ -120,7 +121,7 @@ A new submodule of the existing `rag` package (`rag/guardrails/`, alongside `rag
 
 **Result shape (`rag/guardrails/types.py`)**: `GuardrailResponse` (action, answer, source_nodes, gate_verdict, faithfulness_verdicts per attempt, latencies) is designed so Stage 3's SQLite `guardrail_verdicts` row can be built directly from its `to_log_dict()` — no redesign needed when Stage 3 adds logging.
 
-**Threshold calibration**: `qa_dataset.jsonl` (Stage 2) only has in-domain, answerable queries — it can calibrate "should this be enough to answer" but not "should this be refused", so a new small **hand-written** (not LLM-generated) `data/eval/adversarial_queries.jsonl` of out-of-domain/unanswerable queries is added specifically for this. A new notebook (`07_guardrail_calibration.ipynb`) runs both sets through `.retrieve()` (once with `rerank_enabled=False`, once `True`), collects top-score distributions, and sweeps `confidence_threshold`/`confidence_threshold_rerank_on` via `eval/threshold_calibration.py`'s pure `sweep_thresholds`/`best_threshold` helpers to find the value that best separates "should answer" from "should refuse". `faithfulness_threshold` is calibrated similarly, offline, without new LLM calls (mismatch `qa_dataset.jsonl` gold answers against a *different* query's context to synthesize cheap "unfaithful" pairs).
+**Threshold calibration**: `qa_dataset.jsonl` (Stage 2) only has in-domain, answerable queries — it can calibrate "should this be enough to answer" but not "should this be refused", so a new small **hand-written** (not LLM-generated) `data/eval/adversarial_queries.jsonl` of out-of-domain/unanswerable queries is added specifically for this. A new notebook (`07_guardrail_calibration.ipynb`) runs both sets through `.retrieve()` (once with `rerank_enabled=False`, once `True`), collects top-score distributions, and sweeps `confidence_threshold`/`confidence_threshold_rerank_on` via `rag/eval/threshold_calibration.py`'s pure `sweep_thresholds`/`best_threshold` helpers to find the value that best separates "should answer" from "should refuse". `faithfulness_threshold` is calibrated similarly, offline, without new LLM calls (mismatch `qa_dataset.jsonl` gold answers against a *different* query's context to synthesize cheap "unfaithful" pairs).
 
 **Dev app toggle (`app_dev.py`)**: an opt-in "Enable guardrail pipeline" checkbox (default off, existing Stage 1 workflow untouched) that runs `answer_query()` instead of `.query()` and displays the gate/faithfulness verdicts next to the answer — the fastest feedback loop for eyeballing threshold changes beyond the static calibration notebook.
 

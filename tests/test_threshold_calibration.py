@@ -1,5 +1,5 @@
-"""Pure-math unit tests for `eval.threshold_calibration`. No model, no I/O
--- every expected value below is computed by hand against hand-built
+"""Pure-math unit tests for `rag.eval.threshold_calibration`. No model, no
+I/O -- every expected value below is computed by hand against hand-built
 (score, should_pass) pairs, same style as `test_retrieval_metrics.py`.
 """
 
@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from eval.threshold_calibration import (
+from rag.eval.threshold_calibration import (
     best_threshold,
     candidate_thresholds,
     evaluate_threshold,

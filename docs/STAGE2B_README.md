@@ -32,12 +32,12 @@ see [STAGE2B_NOTES.md](STAGE2B_NOTES.md).
   everything Stage 3's future SQLite `guardrail_verdicts` table will need
   (`to_log_dict()`), without needing to touch this module again when that
   stage is built.
-- **A hand-written adversarial query set** (`eval/adversarial_dataset.py`,
+- **A hand-written adversarial query set** (`rag/eval/adversarial_dataset.py`,
   `data/eval/adversarial_queries.jsonl`) — 18 out-of-domain/near-domain
   queries the confidence gate should refuse, deliberately hand-written
   rather than LLM-generated (Stage 2's `qa_dataset.jsonl` is sampled *from*
   indexed nodes, so it structurally can't produce an unanswerable query).
-- **Pure threshold-sweep logic** (`eval/threshold_calibration.py`) reused
+- **Pure threshold-sweep logic** (`rag/eval/threshold_calibration.py`) reused
   for calibrating all three guardrail thresholds the same way: sweep
   candidate thresholds against `(score, should_pass)` pairs, pick the one
   with the best accuracy.
@@ -117,9 +117,9 @@ knowledge_base_rag/
         faithfulness_check.py         # score_faithfulness/check_faithfulness
                                        # (+ citation stripping)
         pipeline.py                    # answer_query (the orchestrator)
-    eval/
-      adversarial_dataset.py          # hand-written adversarial query set
-      threshold_calibration.py        # sweep_thresholds/best_threshold (pure)
+      eval/                            # note: nested under rag/, imported as rag.eval.*
+        adversarial_dataset.py          # hand-written adversarial query set
+        threshold_calibration.py        # sweep_thresholds/best_threshold (pure)
   tests/
     test_confidence_gate.py           # pure, no model/API calls
     test_faithfulness_check.py        # citation-stripping unit tests + 1 real smoke test
@@ -143,9 +143,9 @@ for the reranker.
 ## Running it
 
 - **Generate/regenerate the adversarial query set**: `python -m
-  eval.adversarial_dataset` (writes `data/eval/adversarial_queries.jsonl`
+  rag.eval.adversarial_dataset` (writes `data/eval/adversarial_queries.jsonl`
   — no LLM call, no index needed, just persists the hand-written constant
-  in `eval/adversarial_dataset.py`).
+  in `rag/eval/adversarial_dataset.py`).
 - **Use the guardrail pipeline directly**:
   ```python
   from rag.config import configure_llamaindex_settings, settings

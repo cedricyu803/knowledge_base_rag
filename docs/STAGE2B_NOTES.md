@@ -155,9 +155,9 @@ should-answer/should-refuse series rather than matplotlib's default cycle.
       `faithfulness_scorer`/`regenerate_fn` both injectable) +
       `tests/test_pipeline.py` (6 tests, stubbed engine + fake scorer/
       regenerate, no real model or LLM call)
-- [x] Implement `eval/adversarial_dataset.py` (18 hand-written
+- [x] Implement `rag/eval/adversarial_dataset.py` (18 hand-written
       out-of-domain/near-domain queries, `data/eval/adversarial_queries.jsonl`)
-- [x] Implement `eval/threshold_calibration.py` (`evaluate_threshold`/
+- [x] Implement `rag/eval/threshold_calibration.py` (`evaluate_threshold`/
       `sweep_thresholds`/`best_threshold`/`candidate_thresholds`, pure) +
       `tests/test_threshold_calibration.py` (11 tests, no model/API calls)
 - [x] Wire an opt-in "Enable guardrail pipeline" toggle into `app_dev.py`
