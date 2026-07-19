@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from llama_index.core.evaluation import RetrieverEvaluator
 from llama_index.core.retrievers import BaseRetriever
 
-from eval.dataset_gen import QAItem
+from rag.eval.dataset_gen import QAItem
 from rag.utils.helper_funcs import get_logger
 
 logger = get_logger(__name__)

@@ -55,4 +55,5 @@ pip install -r requirements.txt
 pip install -e .
 cp .env.example .env         # fill in GEMINI_API_KEY (or switch provider)
 streamlit run app_dev.py
+python -m rag.eval.run_benchmark --include-generation  # run benchmark
 ```
