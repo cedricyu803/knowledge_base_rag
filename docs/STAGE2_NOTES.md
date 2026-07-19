@@ -19,7 +19,7 @@ for a one-function utility. Checked `RetrieverEvaluator.evaluate()`'s
 actual signature first — it just takes a plain query string + a list of
 expected node ids, no special dataset class required — so, consistent
 with Stage 1's precedent (hand-rolled BM25 instead of the heavy
-`llama-index-retrievers-bm25`), `eval/dataset_gen.py` hand-rolls QA
+`llama-index-retrievers-bm25`), `rag/eval/dataset_gen.py` hand-rolls QA
 generation directly against `Settings.llm` instead. No new llama-index
 package needed.
 
@@ -62,12 +62,12 @@ is None`). Tried three independent fixes — `nest_asyncio.apply()` +
 sync `.evaluate()` wrapper, and a fresh (non-shared) `GoogleGenAI` client
 instance — all hit the same underlying failure. The exact same calls
 succeed every time in a plain script with no ipykernel involved (see the
-`eval/generation_metrics.py` smoke test in this session, and
-`eval/run_benchmark.py --include-generation`), which places this squarely
+`rag/eval/generation_metrics.py` smoke test in this session, and
+`rag/eval/run_benchmark.py --include-generation`), which places this squarely
 as an ipykernel-on-Windows environment limitation, not a bug in this
 project's code. **Not fixed** — notebook `06`'s LLM-judge cells catch the
 specific `RuntimeError` and print the equivalent `python -m
-eval.run_benchmark` command to run instead, rather than crashing or
+rag.eval.run_benchmark` command to run instead, rather than crashing or
 silently showing wrong numbers. RAGAS's own executor swallows the same
 failure per-job internally (returns `NaN` instead of raising), so that
 cell separately detects and reports all-`NaN` results rather than
@@ -120,15 +120,15 @@ disable if your quota tier can handle the burst.
       llama-index packages needed for those.
 - [x] Add `eval_dataset_path` / `eval_results_dir` / `eval_sample_size` /
       `eval_seed` to `config.py` and `.env.example`
-- [x] Implement `eval/dataset_gen.py` (seeded node sampling excluding
+- [x] Implement `rag/eval/dataset_gen.py` (seeded node sampling excluding
       picture nodes, one-LLM-call-per-node JSON question+answer
       generation with per-node error resilience, jsonl persistence for
       easy hand-curation)
-- [x] Implement `eval/retrieval_metrics.py` (hand-rolled Hit Rate/MRR/
+- [x] Implement `rag/eval/retrieval_metrics.py` (hand-rolled Hit Rate/MRR/
       Recall@k/Precision@k/NDCG@k + `RetrieverEvaluator` cross-check,
       matched to the same implicit `k` = however many nodes were
       retrieved)
-- [x] Implement `eval/generation_metrics.py` (LlamaIndex Faithfulness/
+- [x] Implement `rag/eval/generation_metrics.py` (LlamaIndex Faithfulness/
       Relevancy/Correctness evaluators + lazy-imported RAGAS cross-check
       via its LlamaIndex LLM/embeddings wrappers)
 - [x] Install `ragas` (resolved the `scikit-network`/MSVC Build Tools
@@ -136,7 +136,7 @@ disable if your quota tier can handle the burst.
       (`LlamaIndexLLMWrapper`, `LlamaIndexEmbeddingsWrapper`,
       `SingleTurnSample`, `evaluate()`) against the installed package
       directly rather than assuming from memory
-- [x] Implement `eval/run_benchmark.py`: retrieval sweep (`top_k` x
+- [x] Implement `rag/eval/run_benchmark.py`: retrieval sweep (`top_k` x
       `hybrid_alpha` x `rerank_enabled`, always, no LLM calls) +
       generation sweep (`rerank_enabled` x `response_mode`,
       `--include-generation`, opt-in) + optional `--sweep-chunking`;

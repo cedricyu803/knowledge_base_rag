@@ -20,15 +20,13 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 
-from llama_index.core.evaluation import (
-    CorrectnessEvaluator,
-    FaithfulnessEvaluator,
-    RelevancyEvaluator,
-)
+from llama_index.core.evaluation import (CorrectnessEvaluator,
+                                         FaithfulnessEvaluator,
+                                         RelevancyEvaluator)
 from llama_index.core.query_engine import RetrieverQueryEngine
 
-from eval.dataset_gen import QAItem
 from rag.config import settings
+from rag.eval.dataset_gen import QAItem
 from rag.utils.helper_funcs import get_logger
 
 logger = get_logger(__name__)
@@ -132,7 +130,8 @@ def evaluate_ragas(
         from ragas import evaluate as ragas_evaluate
         from ragas.embeddings import LlamaIndexEmbeddingsWrapper
         from ragas.llms import LlamaIndexLLMWrapper
-        from ragas.metrics import AnswerRelevancy, ContextPrecision, ContextRecall, Faithfulness
+        from ragas.metrics import (AnswerRelevancy, ContextPrecision,
+                                   ContextRecall, Faithfulness)
         from ragas.run_config import RunConfig
     except ImportError as exc:
         raise ImportError(

@@ -166,13 +166,17 @@ Full env var reference is in `.env.example`.
 
 ## Deferred to later stages
 
-- **Stage 2 — Benchmarking suite**: labelled retrieval metrics (Hit Rate,
-  MRR, Recall@k, NDCG@k), generation metrics (faithfulness, relevancy,
-  correctness) via LlamaIndex evaluators + RAGAS cross-check, and a
-  parameter-sweep benchmark runner.
-- **Stage 3 — MVP**: FastAPI backend, Streamlit chat frontend, SQLite chat
-  logging, and the guardrail pipeline (retrieval-confidence gate + the
-  post-hoc faithfulness check on top of the cite-or-refuse prompting
-  already in place).
+- **Stage 2 — Benchmarking suite** (complete — see
+  [STAGE2_README.md](STAGE2_README.md)): labelled retrieval metrics (Hit
+  Rate, MRR, Recall@k, NDCG@k), generation metrics (faithfulness,
+  relevancy, correctness) via LlamaIndex evaluators + RAGAS cross-check,
+  and a parameter-sweep benchmark runner.
+- **Stage 2b — Guardrail pipeline** (complete — see
+  [STAGE2B_README.md](STAGE2B_README.md)): a retrieval-confidence gate +
+  post-hoc faithfulness check (local NLI cross-encoder) on top of the
+  cite-or-refuse prompting already in place here, calibrated using Stage
+  2's labelled set plus a hand-written adversarial query set.
+- **Stage 3 — MVP**: FastAPI backend, Streamlit chat frontend, and SQLite
+  chat logging wrapping Stage 2b's guardrail pipeline.
 - Other extension points (vector DB swap, image captioning, MLflow
   experiment tracking) are listed in [PLAN.md](PLAN.md).

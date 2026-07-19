@@ -1,8 +1,8 @@
 """Pure-math unit tests for the hand-rolled retrieval metrics in
-`eval.retrieval_metrics`. No API calls, no model loading -- every expected
-value below is computed by hand against the formula's definition (rank
-starts at 1, `log2(rank + 1)` discounting, etc.), so a rank/indexing bug
-would actually fail these rather than silently agreeing with itself.
+`rag.eval.retrieval_metrics`. No API calls, no model loading -- every
+expected value below is computed by hand against the formula's definition
+(rank starts at 1, `log2(rank + 1)` discounting, etc.), so a rank/indexing
+bug would actually fail these rather than silently agreeing with itself.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ import math
 
 import pytest
 
-from eval.retrieval_metrics import (
+from rag.eval.retrieval_metrics import (
     aggregate_metrics,
     hit_rate,
     mrr,

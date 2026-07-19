@@ -7,22 +7,22 @@ and the detailed task log, see [STAGE2_NOTES.md](STAGE2_NOTES.md).
 
 ## What this stage delivers
 
-- **A labelled QA eval set** (`eval/dataset_gen.py`) — LLM-generated
+- **A labelled QA eval set** (`rag/eval/dataset_gen.py`) — LLM-generated
   (question, gold answer) pairs sampled from the indexed nodes, each tied
   back to its source node id, written to `data/eval/qa_dataset.jsonl` as
   plain jsonl specifically so it's easy to hand-curate (delete/edit lines)
   down to a trusted subset.
-- **Hand-rolled retrieval metrics** (`eval/retrieval_metrics.py`) — Hit
+- **Hand-rolled retrieval metrics** (`rag/eval/retrieval_metrics.py`) — Hit
   Rate, MRR, Recall@k, Precision@k, NDCG@k implemented from their
   definitions, cross-checked against LlamaIndex's own `RetrieverEvaluator`
   on the same dataset (they agree in every run so far — see the notebooks).
-- **Generation metrics** (`eval/generation_metrics.py`) — LlamaIndex's
+- **Generation metrics** (`rag/eval/generation_metrics.py`) — LlamaIndex's
   `FaithfulnessEvaluator` (the core anti-hallucination signal),
   `RelevancyEvaluator`, and `CorrectnessEvaluator`, plus an independent
   RAGAS cross-check (`faithfulness`, `answer_relevancy`,
   `context_precision`, `context_recall`) reusing the same configured LLM/
   embeddings via ragas's LlamaIndex wrappers.
-- **A config-sweep benchmark runner** (`eval/run_benchmark.py`) — sweeps
+- **A config-sweep benchmark runner** (`rag/eval/run_benchmark.py`) — sweeps
   `top_k` x `hybrid_alpha` x `rerank_enabled` (retrieval metrics, always)
   and optionally `rerank_enabled` x `response_mode` (generation metrics,
   `--include-generation`), writing one result file per config plus a
@@ -40,29 +40,29 @@ and the detailed task log, see [STAGE2_NOTES.md](STAGE2_NOTES.md).
 
 ```
 data/eval/qa_dataset.jsonl
-  <- eval/dataset_gen.py        sample nodes -> one LLM call each ->
+  <- rag/eval/dataset_gen.py        sample nodes -> one LLM call each ->
                                   (question, gold_answer, relevant_node_ids)
 
 qa_dataset.jsonl + a retriever
-  -> eval/retrieval_metrics.py   hand-rolled Hit Rate/MRR/Recall@k/
+  -> rag/eval/retrieval_metrics.py   hand-rolled Hit Rate/MRR/Recall@k/
                                   Precision@k/NDCG@k, cross-checked against
                                   LlamaIndex's RetrieverEvaluator
 
 qa_dataset.jsonl + a query engine
-  -> eval/generation_metrics.py  Faithfulness/Relevancy/Correctness
+  -> rag/eval/generation_metrics.py  Faithfulness/Relevancy/Correctness
                                   (LlamaIndex) + Faithfulness/Answer
                                   Relevancy/Context Precision/Context
                                   Recall (RAGAS, optional)
 
 rag/config.py sweep grid
-  -> eval/run_benchmark.py       rebuilds the retriever/query engine per
+  -> rag/eval/run_benchmark.py       rebuilds the retriever/query engine per
                                   config via the *same* rag.query_engine /
                                   rag.retrieval.hybrid Stage 1 uses, runs
                                   both metric modules, writes
                                   data/eval/results/*.json + comparison.csv
 ```
 
-`eval/run_benchmark.py` never re-implements retrieval/generation assembly
+`rag/eval/run_benchmark.py` never re-implements retrieval/generation assembly
 — it calls Stage 1's `rag.retrieval.hybrid.build_hybrid_retriever` and
 `rag.query_engine.build_query_engine` directly, so tuning still means
 "change `Settings`", never "edit the pipeline in two places."
@@ -82,7 +82,7 @@ knowledge_base_rag/
     05_retrieval_metrics.ipynb      # hand-rolled vs LlamaIndex, side by side
     06_generation_metrics_and_benchmark.ipynb
   src/
-    eval/
+    rag/eval/
       dataset_gen.py                 # sample nodes -> LLM QA generation -> qa_dataset.jsonl
       retrieval_metrics.py           # hand-rolled metrics + LlamaIndex RetrieverEvaluator cross-check
       generation_metrics.py          # LlamaIndex evaluators + lazy RAGAS cross-check
@@ -104,18 +104,18 @@ C++" workload) installed on Windows/Python 3.14 to build its
 `scikit-network` dependency — no prebuilt wheel exists for that
 combination yet. See [STAGE2_NOTES.md](STAGE2_NOTES.md) for the full story.
 If you don't want that dependency, everything except
-`eval.generation_metrics.evaluate_ragas` works without `ragas` installed
+`rag.eval.generation_metrics.evaluate_ragas` works without `ragas` installed
 (the import is lazy).
 
 ## Running it
 
-- **Generate the QA eval set**: `python -m eval.dataset_gen` (writes
+- **Generate the QA eval set**: `python -m rag.eval.dataset_gen` (writes
   `data/eval/qa_dataset.jsonl`, sampling `Settings.eval_sample_size` nodes
   — 30 by default, one Gemini call each). Re-run any time; it overwrites
   the file. Hand-curate the result afterward — auto-generated pairs alone
   aren't a trustworthy gold set (see PLAN.md).
-- **Run the benchmark sweep**: `python -m eval.run_benchmark` (retrieval
-  metrics only, cheap/local) or `python -m eval.run_benchmark
+- **Run the benchmark sweep**: `python -m rag.eval.run_benchmark` (retrieval
+  metrics only, cheap/local) or `python -m rag.eval.run_benchmark
   --include-generation --include-ragas` (adds real LLM calls per query per
   config — mind your Gemini quota with the full grid). `--sweep-chunking`
   additionally sweeps `chunk_size` against a fresh, unpersisted index per
@@ -132,7 +132,7 @@ If you don't want that dependency, everything except
 | `eval_sample_size` / `eval_seed` | `config.py` | How many nodes `dataset_gen` samples for QA generation, and the reproducible sampling seed |
 | `eval_dataset_path` / `eval_results_dir` | `config.py` | Where the QA set and sweep results are read/written |
 | `eval_llm_request_delay_seconds` | `config.py` | Seconds slept between successive LLM calls in `generation_metrics.py` (default 2.0) — raise this if you hit `429 RESOURCE_EXHAUSTED`, or set to `0` to disable |
-| `RETRIEVAL_GRID` / `GENERATION_GRID` / `CHUNKING_GRID` | `eval/run_benchmark.py` | The sweep grids (edit directly to change what gets compared) |
+| `RETRIEVAL_GRID` / `GENERATION_GRID` / `CHUNKING_GRID` | `rag/eval/run_benchmark.py` | The sweep grids (edit directly to change what gets compared) |
 | `--include-generation` / `--include-ragas` / `--sweep-chunking` | `run_benchmark` CLI | Opt-in to the more expensive sweeps (real LLM calls, or a slow re-parse per chunk_size) |
 
 ## Known caveats
@@ -144,7 +144,7 @@ If you don't want that dependency, everything except
   LLM-judge cells in notebook `06` raise `RuntimeError: Timeout should be
   used inside a task` on this Windows setup — unrelated to this project's
   code (the exact same calls succeed in a plain script, e.g. via
-  `eval/run_benchmark.py`). The notebook catches it and prints the
+  `rag/eval/run_benchmark.py`). The notebook catches it and prints the
   equivalent CLI command to run instead; see STAGE2_NOTES.md for the
   underlying cause.
 - **Full sweeps cost real Gemini quota.** `run_benchmark.py`'s default
@@ -166,9 +166,13 @@ If you don't want that dependency, everything except
 
 ## Deferred to later stages
 
-- **Stage 3 — MVP**: FastAPI backend, Streamlit chat frontend, SQLite chat
-  logging, and the guardrail pipeline (retrieval-confidence gate,
-  calibrated using this stage's retrieval metrics, + the post-hoc
-  faithfulness check on top of Stage 1's cite-or-refuse prompting).
+- **Stage 2b — Guardrail pipeline** (complete — see
+  [STAGE2B_README.md](STAGE2B_README.md)): a confidence gate calibrated
+  against this stage's retrieval-score distributions, plus a post-hoc
+  faithfulness check (local NLI cross-encoder, not the LLM-judge
+  evaluators built in this stage) with a single stricter-prompt
+  regeneration attempt on failure.
+- **Stage 3 — MVP**: FastAPI backend, Streamlit chat frontend, and SQLite
+  chat logging wrapping Stage 2b's guardrail pipeline.
 - Other extension points (vector DB swap, image captioning, MLflow
   experiment tracking) are listed in [PLAN.md](PLAN.md).

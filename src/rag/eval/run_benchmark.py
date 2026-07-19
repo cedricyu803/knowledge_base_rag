@@ -34,21 +34,16 @@ import pandas as pd
 from llama_index.core import VectorStoreIndex
 from llama_index.core.retrievers import BaseRetriever
 from llama_index.core.schema import BaseNode, NodeWithScore, QueryBundle
+from tqdm import tqdm
 
-from eval.dataset_gen import QAItem, load_qa_dataset
-from eval.generation_metrics import (
-    evaluate_correctness,
-    evaluate_faithfulness_relevancy,
-    evaluate_ragas,
-)
-from eval.retrieval_metrics import evaluate_retriever, evaluate_retriever_llamaindex
-from rag.config import (
-    ResponseMode,
-    Settings,
-    configure_llamaindex_settings,
-    configure_reranker,
-    settings,
-)
+from rag.config import (ResponseMode, Settings, configure_llamaindex_settings,
+                        configure_reranker, settings)
+from rag.eval.dataset_gen import QAItem, load_qa_dataset
+from rag.eval.generation_metrics import (evaluate_correctness,
+                                         evaluate_faithfulness_relevancy,
+                                         evaluate_ragas)
+from rag.eval.retrieval_metrics import \
+    evaluate_retriever_llamaindex  # evaluate_retriever,
 from rag.ingestion.pipeline import build_index, get_or_build_index
 from rag.query_engine import build_query_engine
 from rag.retrieval.hybrid import build_hybrid_retriever
@@ -143,18 +138,19 @@ def run_retrieval_sweep(
     prefix: str = "retrieval",
 ) -> list[dict[str, Any]]:
     rows = []
-    for overrides in _grid_configs(RETRIEVAL_GRID):
+    for overrides in tqdm(_grid_configs(RETRIEVAL_GRID)):
         cfg = s.model_copy(update=overrides)
         config_id = _config_id(overrides)
         logger.info(f"[{prefix}] {config_id}")
 
         retriever = _build_scored_retriever(index, nodes, cfg)
-        hand = evaluate_retriever(retriever, qa_dataset)
-        cross_check = evaluate_retriever_llamaindex(retriever, qa_dataset)
+        # hand = evaluate_retriever(retriever, qa_dataset)
+        metrics = evaluate_retriever_llamaindex(retriever, qa_dataset)
 
         row: dict[str, Any] = {"config_id": config_id, **_plain(overrides)}
-        row.update({f"hand_{k}": v for k, v in hand.aggregate.items()})
-        row.update({f"llamaindex_{k}": v for k, v in cross_check.aggregate.items()})
+        # row.update({f"hand_{k}": v for k, v in hand.aggregate.items()})
+        # row.update({f"llamaindex_{k}": v for k, v in cross_check.aggregate.items()})
+        row.update({k: v for k, v in metrics.aggregate.items()})
         rows.append(row)
         _write_result(results_dir, f"{prefix}_{config_id}", row)
     return rows
@@ -170,7 +166,7 @@ def run_generation_sweep(
     prefix: str = "generation",
 ) -> list[dict[str, Any]]:
     rows = []
-    for overrides in _grid_configs(GENERATION_GRID):
+    for overrides in tqdm(_grid_configs(GENERATION_GRID)):
         cfg = s.model_copy(update=overrides)
         config_id = _config_id(overrides)
         logger.info(f"[{prefix}] {config_id}")
@@ -216,10 +212,9 @@ def main() -> None:
     index, nodes = get_or_build_index(s)
 
     retrieval_rows = run_retrieval_sweep(index, nodes, qa_dataset, s, s.eval_results_dir)
-    retrieval_df = pd.DataFrame(retrieval_rows).sort_values("hand_ndcg", ascending=False)
+    retrieval_df = pd.DataFrame(retrieval_rows)
     retrieval_df.to_csv(s.eval_results_dir / "retrieval_comparison.csv", index=False)
-    print("\n=== Retrieval sweep ===")
-    print(retrieval_df.to_string(index=False))
+    logger.info("\n=== Retrieval sweep complete ===")
 
     if args.include_generation:
         generation_rows = run_generation_sweep(
@@ -227,11 +222,10 @@ def main() -> None:
         )
         generation_df = pd.DataFrame(generation_rows).sort_values("faithfulness", ascending=False)
         generation_df.to_csv(s.eval_results_dir / "generation_comparison.csv", index=False)
-        print("\n=== Generation sweep ===")
-        print(generation_df.to_string(index=False))
+        logger.info("\n=== Generation sweep complete===")
 
     if args.sweep_chunking:
-        logger.info("--sweep-chunking: re-parsing the knowledge base per chunk_size value")
+        logger.warning("--sweep-chunking: re-parsing the knowledge base per chunk_size value")
         for overrides in _grid_configs(CHUNKING_GRID):
             chunk_cfg = s.model_copy(update=overrides)
             config_id = _config_id(overrides)
@@ -242,10 +236,9 @@ def main() -> None:
             rows = run_retrieval_sweep(
                 chunk_index, chunk_nodes, qa_dataset, chunk_cfg, s.eval_results_dir, prefix=prefix
             )
-            df = pd.DataFrame(rows).sort_values("hand_ndcg", ascending=False)
+            df = pd.DataFrame(rows)
             df.to_csv(s.eval_results_dir / f"{prefix}_comparison.csv", index=False)
-            print(f"\n=== Chunking sweep: {config_id} ===")
-            print(df.to_string(index=False))
+            logger.info(f"\n=== Chunking sweep: {config_id} ===")
 
 
 if __name__ == "__main__":
